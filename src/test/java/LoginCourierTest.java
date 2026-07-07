@@ -7,6 +7,8 @@ import org.example.model.Courier;
 import org.example.steps.CourierClient;
 import net.datafaker.Faker;
 import static org.hamcrest.Matchers.*;
+import static org.apache.http.HttpStatus.*;
+
 
 public class LoginCourierTest extends BaseApiTest {
     private CourierClient client;
@@ -42,7 +44,7 @@ public class LoginCourierTest extends BaseApiTest {
     public void courierLoginSuccess() {
         client.login(courier)
                 .then()
-                .statusCode(200)
+                .statusCode(SC_OK)
                 .body("id", notNullValue());
     }
 
@@ -53,7 +55,7 @@ public class LoginCourierTest extends BaseApiTest {
 
         client.login(wrongPassCourier)
                 .then()
-                .statusCode(404)
+                .statusCode(SC_NOT_FOUND)
                 .body("message", equalTo("Учетная запись не найдена"));
     }
 
@@ -64,7 +66,30 @@ public class LoginCourierTest extends BaseApiTest {
 
         client.login(emptyPassCourier)
                 .then()
-                .statusCode(400)
+                .statusCode(SC_BAD_REQUEST)
+                .body("message", equalTo("Недостаточно данных для входа"));
+    }
+    @Test
+    @DisplayName("Ошибка авторизации при неверном/несуществующем логине (статус 404)")
+    public void loginWithWrongLoginFails() {
+        // Ревью: Добавлен обязательный тест на неверный логин
+        Courier wrongLoginCourier = new Courier("non_existent_courier_login_123", courier.getPassword(), "");
+
+        client.login(wrongLoginCourier)
+                .then()
+                .statusCode(SC_NOT_FOUND)
+                .body("message", equalTo("Учетная запись не найдена"));
+    }
+
+    @Test
+    @DisplayName("Ошибка авторизации при незаполненном логине (статус 400)")
+    public void loginWithoutLoginFails() {
+        // Ревью: Добавлен обязательный тест на пустой логин
+        Courier emptyLoginCourier = new Courier("", courier.getPassword(), "");
+
+        client.login(emptyLoginCourier)
+                .then()
+                .statusCode(SC_BAD_REQUEST)
                 .body("message", equalTo("Недостаточно данных для входа"));
     }
 }

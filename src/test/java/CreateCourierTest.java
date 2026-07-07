@@ -8,6 +8,10 @@ import org.example.steps.CourierClient;
 import net.datafaker.Faker;
 import static org.hamcrest.Matchers.*;
 
+// Импортируем  константы статус-кодов
+import static org.apache.http.HttpStatus.*;
+
+
 public class CreateCourierTest extends BaseApiTest {
     private CourierClient client;
     private final Faker faker = new Faker();
@@ -24,8 +28,15 @@ public class CreateCourierTest extends BaseApiTest {
 
     @After
     public void tearDown() {
-        if (courierId != null) {
-            client.delete(courierId);
+        // Ревью: Вынесли логин в метод tearDown
+        try {
+            Response loginResponse = client.login(courier);
+            courierId = loginResponse.then().extract().path("id");
+            if (courierId != null) {
+                client.delete(courierId);
+            }
+        } catch (Exception e) {
+            // Игнорируем, если курьер не был создан
         }
     }
 
@@ -34,11 +45,9 @@ public class CreateCourierTest extends BaseApiTest {
     public void createCourierSuccess() {
         client.create(courier)
                 .then()
-                .statusCode(201)
+                .statusCode(SC_CREATED) // Ревью: Использована константа SC_CREATED вместо 201
                 .body("ok", is(true));
 
-        Response loginResponse = client.login(courier);
-        courierId = loginResponse.then().extract().path("id");
     }
 
     @Test
@@ -49,14 +58,8 @@ public class CreateCourierTest extends BaseApiTest {
 
         client.create(courier)
                 .then()
-                .statusCode(409)
+                .statusCode(SC_CONFLICT)
                 .body("message", containsString("Этот логин уже используется"));
-
-        try {
-            courierId = client.login(courier).then().extract().path("id");
-        } catch (Exception e) {
-            courierId = null;
-        }
     }
 
     @Test
@@ -66,7 +69,20 @@ public class CreateCourierTest extends BaseApiTest {
 
         client.create(courierWithoutLogin)
                 .then()
-                .statusCode(400)
+                .statusCode(SC_BAD_REQUEST)
+                .body("message", containsString("Недостаточно данных"));
+
+    }
+
+    //Ревью:  создание курьера без пароля
+    @Test
+    @DisplayName("Нельзя создать курьера без пароля (статус 400)")
+    public void createCourierWithoutPasswordFails() {
+        Courier courierWithoutPassword = new Courier(faker.name().username(), "", faker.name().firstName());
+
+        client.create(courierWithoutPassword)
+                .then()
+                .statusCode(SC_BAD_REQUEST)
                 .body("message", containsString("Недостаточно данных"));
     }
 }
